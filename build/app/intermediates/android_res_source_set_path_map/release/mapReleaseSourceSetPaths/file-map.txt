@@ -1,0 +1,9 @@
+com.atlas.app.atlas.app-main-0 C:\Users\MyPC\Desktop\Atlas\android\app\src\main\res
+com.atlas.app.atlas.app-release-1 C:\Users\MyPC\Desktop\Atlas\android\app\src\release\res
+com.atlas.app.atlas.app-pngs-2 C:\Users\MyPC\Desktop\Atlas\build\app\generated\res\pngs\release
+com.atlas.app.atlas.app-updated_navigation_xml-3 C:\Users\MyPC\Desktop\Atlas\build\app\generated\updated_navigation_xml\release
+com.atlas.app.atlas.app-packageReleaseResources-4 C:\Users\MyPC\Desktop\Atlas\build\app\intermediates\incremental\release\packageReleaseResources\merged.dir
+com.atlas.app.atlas.app-packageReleaseResources-5 C:\Users\MyPC\Desktop\Atlas\build\app\intermediates\incremental\release\packageReleaseResources\stripped.dir
+com.atlas.app.atlas.app-merged-not-compiled-resources-6 C:\Users\MyPC\Desktop\Atlas\build\app\intermediates\merged-not-compiled-resources\release
+com.atlas.app.atlas.app-release-7 C:\Users\MyPC\Desktop\Atlas\build\app\intermediates\merged_res\release\mergeReleaseResources
+gradleHome-0 C:\Users\MyPC\.gradle
