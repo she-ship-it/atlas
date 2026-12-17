@@ -8,8 +8,10 @@ import '../core/theme.dart';
 import '../models/note.dart';
 import '../models/project.dart';
 import '../models/task.dart';
+import '../models/user.dart';
 import '../providers/app_providers.dart';
 import '../widgets/adaptive_sheet.dart';
+import '../widgets/avatar.dart';
 import '../widgets/responsive.dart';
 import '../widgets/status_chip.dart';
 import 'sheets/new_note_sheet.dart';
@@ -54,8 +56,19 @@ class _ProjectDetailScreenState extends ConsumerState<ProjectDetailScreen> {
     final int percent = ProjectMath.progressPercent(tasks);
     final bool late = ProjectMath.isProjectLate(project.dueDate, tasks);
 
+    final bool desktop = Responsive.isDesktop(context);
+    final bool hasAction = _tab == 1 || _tab == 2;
+
+    final Widget tabContent = switch (_tab) {
+      0 => const OverviewTab(),
+      1 => const TasksTab(),
+      2 => const NotesTab(),
+      _ => const MembersTab(),
+    };
+
     return Scaffold(
       appBar: AppBar(
+        toolbarHeight: desktop ? 72 : null,
         leading: IconButton(
           icon: const Icon(Icons.arrow_back),
           tooltip: 'Back',
@@ -63,6 +76,9 @@ class _ProjectDetailScreenState extends ConsumerState<ProjectDetailScreen> {
               ref.read(selectedProjectIdProvider.notifier).state = null,
         ),
         title: Text(project.name),
+        titleTextStyle: desktop
+            ? AppText.display.copyWith(fontSize: 30, color: AppColors.mocha)
+            : null,
         actions: <Widget>[
           if (project.isGroup)
             Center(child: NeutralChip(label: 'Group')),
@@ -75,7 +91,8 @@ class _ProjectDetailScreenState extends ConsumerState<ProjectDetailScreen> {
           const SizedBox(width: AppSpace.sm),
         ],
       ),
-      floatingActionButton: (_tab == 1 || _tab == 2)
+      // Phone: floating button. Desktop: the button sits in the tab row.
+      floatingActionButton: (!desktop && hasAction)
           ? FloatingActionButton.extended(
               onPressed: () => _tab == 1 ? _openNewTask() : _openNewNote(),
               icon: const Icon(Icons.add),
@@ -86,26 +103,73 @@ class _ProjectDetailScreenState extends ConsumerState<ProjectDetailScreen> {
         child: SingleChildScrollView(
           child: Responsive.centered(
             context: context,
+            maxWidth: desktop
+                ? AppSpace.wideContentMaxWidth
+                : AppSpace.contentMaxWidth,
+            padding: desktop
+                ? const EdgeInsets.symmetric(horizontal: 48, vertical: 16)
+                : const EdgeInsets.all(AppSpace.lg),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: <Widget>[
-                const SizedBox(height: AppSpace.md),
+                if (!desktop) const SizedBox(height: AppSpace.md),
                 _ProgressHeader(
                   percent: percent,
                   done: ProjectMath.doneCount(tasks),
                   total: tasks.length,
                   dueText: DateUtilsX.dueLabel(project.dueDate),
                   late: late,
+                  wide: desktop,
                 ),
                 const SizedBox(height: AppSpace.lg),
-                _TabRow(selected: _tab, onSelect: (int i) => setState(() => _tab = i)),
+                _TabRow(
+                  selected: _tab,
+                  onSelect: (int i) => setState(() => _tab = i),
+                  desktop: desktop,
+                  action: (desktop && hasAction)
+                      ? FilledButton.icon(
+                          onPressed: () =>
+                              _tab == 1 ? _openNewTask() : _openNewNote(),
+                          icon: const Icon(Icons.add, size: 18),
+                          label: Text(_tab == 1 ? 'New task' : 'New note'),
+                          style: FilledButton.styleFrom(
+                            backgroundColor: AppColors.watermelon,
+                            foregroundColor: AppColors.ink,
+                            minimumSize: const Size(0, AppSpace.tapTarget),
+                            padding:
+                                const EdgeInsets.symmetric(horizontal: 18),
+                            shape: const StadiumBorder(),
+                            textStyle: const TextStyle(
+                              fontFamily: AppText.bodyFont,
+                              fontSize: 14,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        )
+                      : null,
+                ),
                 const SizedBox(height: AppSpace.lg),
-                switch (_tab) {
-                  0 => const OverviewTab(),
-                  1 => const TasksTab(),
-                  2 => const NotesTab(),
-                  _ => const MembersTab(),
-                },
+                // Desktop Tasks tab: task list on the left, About + latest
+                // note on the right (only when there is room for both).
+                if (desktop && _tab == 1)
+                  LayoutBuilder(
+                    builder: (BuildContext context, BoxConstraints box) {
+                      if (box.maxWidth < 760) return tabContent;
+                      return Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: <Widget>[
+                          Expanded(child: tabContent),
+                          const SizedBox(width: AppSpace.xl),
+                          const SizedBox(
+                            width: AppSpace.sidePanelWidth,
+                            child: _SidePanel(),
+                          ),
+                        ],
+                      );
+                    },
+                  )
+                else
+                  tabContent,
                 const SizedBox(height: 100),
               ],
             ),
@@ -179,6 +243,7 @@ class _ProgressHeader extends StatelessWidget {
     required this.total,
     required this.dueText,
     required this.late,
+    this.wide = false,
   });
 
   final int percent;
@@ -187,8 +252,81 @@ class _ProgressHeader extends StatelessWidget {
   final String dueText;
   final bool late;
 
+  /// Desktop layout: big percentage on the left, bar and details on the right.
+  final bool wide;
+
   @override
   Widget build(BuildContext context) {
+    final Color dueColor = late ? AppColors.watermelon : AppColors.cream;
+
+    final Widget bar = ClipRRect(
+      borderRadius: BorderRadius.circular(AppRadius.pill),
+      child: SizedBox(
+        height: wide ? 10 : 8,
+        child: LinearProgressIndicator(
+          value: (percent / 100).clamp(0.0, 1.0),
+          backgroundColor: Colors.white.withValues(alpha: 0.22),
+          color: AppColors.watermelon,
+        ),
+      ),
+    );
+
+    final Widget dueRow = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        Icon(Icons.event_outlined, size: 16, color: dueColor),
+        const SizedBox(width: 6),
+        Text(
+          dueText,
+          style: TextStyle(
+            fontFamily: AppText.bodyFont,
+            fontSize: wide ? 14 : 12,
+            fontWeight: FontWeight.w600,
+            color: dueColor,
+          ),
+        ),
+      ],
+    );
+
+    if (wide) {
+      return Container(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpace.xl,
+          vertical: 20,
+        ),
+        decoration: BoxDecoration(
+          color: AppColors.mocha,
+          borderRadius: BorderRadius.circular(AppRadius.lg + 6),
+        ),
+        child: Row(
+          children: <Widget>[
+            Text('$percent%', style: AppText.bigNumber.copyWith(fontSize: 48)),
+            const SizedBox(width: AppSpace.xxl),
+            Expanded(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  Row(
+                    children: <Widget>[
+                      Text(
+                        '$done of $total tasks done',
+                        style: AppText.onMocha.copyWith(fontSize: 14),
+                      ),
+                      const Spacer(),
+                      dueRow,
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  bar,
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
     return Container(
       padding: const EdgeInsets.all(AppSpace.lg),
       decoration: BoxDecoration(
@@ -211,37 +349,9 @@ class _ProgressHeader extends StatelessWidget {
             ],
           ),
           const SizedBox(height: AppSpace.md),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(AppRadius.pill),
-            child: SizedBox(
-              height: 8,
-              child: LinearProgressIndicator(
-                value: (percent / 100).clamp(0.0, 1.0),
-                backgroundColor: Colors.white.withValues(alpha: 0.22),
-                color: AppColors.watermelon,
-              ),
-            ),
-          ),
+          bar,
           const SizedBox(height: AppSpace.md),
-          Row(
-            children: <Widget>[
-              Icon(
-                Icons.event_outlined,
-                size: 16,
-                color: late ? AppColors.watermelon : AppColors.cream,
-              ),
-              const SizedBox(width: 6),
-              Text(
-                dueText,
-                style: TextStyle(
-                  fontFamily: AppText.bodyFont,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                  color: late ? AppColors.watermelon : AppColors.cream,
-                ),
-              ),
-            ],
-          ),
+          dueRow,
         ],
       ),
     );
@@ -249,45 +359,181 @@ class _ProgressHeader extends StatelessWidget {
 }
 
 class _TabRow extends StatelessWidget {
-  const _TabRow({required this.selected, required this.onSelect});
+  const _TabRow({
+    required this.selected,
+    required this.onSelect,
+    this.desktop = false,
+    this.action,
+  });
 
   final int selected;
   final ValueChanged<int> onSelect;
 
+  /// Desktop: fixed-width tabs on the left, [action] button on the right.
+  final bool desktop;
+  final Widget? action;
+
+  Widget _tab(int i) {
+    return GestureDetector(
+      onTap: () => onSelect(i),
+      behavior: HitTestBehavior.opaque,
+      child: Container(
+        height: AppSpace.tapTarget + 6,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          border: Border(
+            bottom: BorderSide(
+              color: i == selected
+                  ? AppColors.watermelon
+                  : (desktop ? Colors.transparent : AppColors.border),
+              width: i == selected ? 3 : 1,
+            ),
+          ),
+        ),
+        child: Text(
+          detailTabs[i],
+          style: TextStyle(
+            fontFamily: AppText.bodyFont,
+            fontSize: desktop ? 14 : 13,
+            fontWeight: FontWeight.w700,
+            color: i == selected ? AppColors.ink : AppColors.muted,
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    return Row(
+    if (!desktop) {
+      return Row(
+        children: <Widget>[
+          for (int i = 0; i < detailTabs.length; i++) Expanded(child: _tab(i)),
+        ],
+      );
+    }
+    return DecoratedBox(
+      decoration: const BoxDecoration(
+        border: Border(bottom: BorderSide(color: AppColors.border)),
+      ),
+      child: Row(
+        children: <Widget>[
+          for (int i = 0; i < detailTabs.length; i++)
+            SizedBox(width: 120, child: _tab(i)),
+          const Spacer(),
+          if (action != null) action!,
+        ],
+      ),
+    );
+  }
+}
+
+/// Desktop-only column next to the task list: project About + latest note.
+class _SidePanel extends ConsumerWidget {
+  const _SidePanel();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final Project? project = ref.watch(selectedProjectProvider);
+    final List<Note> notes = ref.watch(selectedNotesProvider);
+    final Map<String, AppUser> users = ref.watch(usersProvider);
+    if (project == null) return const SizedBox.shrink();
+
+    Note? latest;
+    for (final Note note in notes) {
+      if (latest == null || note.createdAt.isAfter(latest.createdAt)) {
+        latest = note;
+      }
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        for (int i = 0; i < detailTabs.length; i++)
-          Expanded(
-            child: GestureDetector(
-              onTap: () => onSelect(i),
-              behavior: HitTestBehavior.opaque,
-              child: Container(
-                height: AppSpace.tapTarget + 6,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  border: Border(
-                    bottom: BorderSide(
-                      color: i == selected
-                          ? AppColors.watermelon
-                          : AppColors.border,
-                      width: i == selected ? 3 : 1,
-                    ),
-                  ),
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(AppSpace.lg),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                const Text('About', style: AppText.subtitle),
+                const SizedBox(height: AppSpace.sm),
+                Text(
+                  project.description.isEmpty
+                      ? 'No description yet.'
+                      : project.description,
+                  style: AppText.body,
                 ),
-                child: Text(
-                  detailTabs[i],
-                  style: TextStyle(
-                    fontFamily: AppText.bodyFont,
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
-                    color: i == selected ? AppColors.ink : AppColors.muted,
+                if (project.inviteCode != null) ...<Widget>[
+                  const SizedBox(height: AppSpace.md),
+                  const Divider(height: 1, color: AppColors.border),
+                  const SizedBox(height: AppSpace.md),
+                  Row(
+                    children: <Widget>[
+                      const Text('Invite code', style: AppText.caption),
+                      const Spacer(),
+                      Text(
+                        project.inviteCode!,
+                        style: const TextStyle(
+                          fontFamily: AppText.bodyFont,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: 1,
+                          color: AppColors.ink,
+                        ),
+                      ),
+                    ],
                   ),
-                ),
+                ],
+              ],
+            ),
+          ),
+        ),
+        if (latest != null) ...<Widget>[
+          const SizedBox(height: AppSpace.md),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(AppSpace.lg),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  const Text('Latest note', style: AppText.subtitle),
+                  const SizedBox(height: AppSpace.md),
+                  Row(
+                    children: <Widget>[
+                      Avatar(user: users[latest.authorId], size: 32),
+                      const SizedBox(width: AppSpace.md),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: <Widget>[
+                            Text(
+                              latest.authorName,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppText.bodyBold,
+                            ),
+                            Text(
+                              '${DateUtilsX.relativeDay(latest.createdAt)}, '
+                              '${DateUtilsX.time(latest.createdAt)}',
+                              style: AppText.caption,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: AppSpace.sm),
+                  Text(
+                    latest.text,
+                    maxLines: 4,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppText.body,
+                  ),
+                ],
               ),
             ),
           ),
+        ],
       ],
     );
   }

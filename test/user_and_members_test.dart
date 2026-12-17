@@ -80,7 +80,7 @@ void main() {
     ]));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byType(FloatingActionButton));
+    await tester.tap(find.text('New project'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).first, 'Fresh Group');
     await tester.ensureVisible(find.text('Create project'));

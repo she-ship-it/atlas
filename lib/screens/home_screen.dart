@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -40,21 +42,66 @@ class HomeScreen extends ConsumerWidget {
     final bool desktop = Responsive.isDesktop(context);
 
     return AppShell(
-      floatingActionButton: FloatingActionButton(
-        onPressed: () => _openNewProject(context, ref),
-        child: const Icon(Icons.add, size: 28),
-      ),
+      // Phone: floating "+" button. Desktop: a "New project" button in the
+      // page header instead.
+      floatingActionButton: desktop
+          ? null
+          : FloatingActionButton(
+              onPressed: () => _openNewProject(context, ref),
+              child: const Icon(Icons.add, size: 28),
+            ),
       body: SafeArea(
         child: SingleChildScrollView(
           child: Responsive.centered(
-            context: context,  
+            context: context,
+            maxWidth: desktop
+                ? AppSpace.wideContentMaxWidth
+                : AppSpace.contentMaxWidth,
+            padding: desktop
+                ? const EdgeInsets.symmetric(horizontal: 48, vertical: 36)
+                : const EdgeInsets.all(AppSpace.lg),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: <Widget>[
-                const SizedBox(height: AppSpace.lg),
-                Text('Hi, ${me.firstName}', style: AppText.caption),
-                const SizedBox(height: 2),
-                Text('My projects', style: AppText.display),
+                if (!desktop) const SizedBox(height: AppSpace.lg),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: <Widget>[
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: <Widget>[
+                          Text('Hi, ${me.firstName}', style: AppText.caption),
+                          const SizedBox(height: 2),
+                          Text(
+                            'My projects',
+                            style: desktop
+                                ? AppText.display.copyWith(fontSize: 36)
+                                : AppText.display,
+                          ),
+                        ],
+                      ),
+                    ),
+                    if (desktop)
+                      FilledButton.icon(
+                        onPressed: () => _openNewProject(context, ref),
+                        icon: const Icon(Icons.add, size: 20),
+                        label: const Text('New project'),
+                        style: FilledButton.styleFrom(
+                          backgroundColor: AppColors.watermelon,
+                          foregroundColor: AppColors.ink,
+                          minimumSize: const Size(0, 48),
+                          padding: const EdgeInsets.symmetric(horizontal: 20),
+                          shape: const StadiumBorder(),
+                          textStyle: const TextStyle(
+                            fontFamily: AppText.bodyFont,
+                            fontSize: 15,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
                 const SizedBox(height: AppSpace.lg),
                 _SummaryBanner(count: dueThisWeek),
                 const SizedBox(height: AppSpace.lg),
@@ -69,16 +116,23 @@ class HomeScreen extends ConsumerWidget {
                 else
                   LayoutBuilder(
                     builder: (BuildContext context, BoxConstraints constraints) {
-                      final int columns = constraints.maxWidth >= 560 ? 2 : 1;
+                      // As many columns as fit, each at least cardMinWidth wide.
+                      final int columns = math.max(
+                        1,
+                        ((constraints.maxWidth + AppSpace.lg) /
+                                (AppSpace.cardMinWidth + AppSpace.lg))
+                            .floor(),
+                      );
+                      final double cardWidth = (constraints.maxWidth -
+                              AppSpace.lg * (columns - 1)) /
+                          columns;
                       return Wrap(
                         spacing: AppSpace.lg,
                         runSpacing: AppSpace.lg,
                         children: <Widget>[
                           for (final Project project in visible)
                             SizedBox(
-                              width: columns == 2
-                                  ? (constraints.maxWidth - AppSpace.lg) / 2
-                                  : constraints.maxWidth,
+                              width: cardWidth,
                               child: ProjectCard(
                                 project: project,
                                 onOpen: () => ref

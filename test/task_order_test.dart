@@ -63,7 +63,7 @@ void main() {
     );
 
     // Add a new task: it should appear above the older ones.
-    await tester.tap(find.byType(FloatingActionButton));
+    await tester.tap(find.text('New task'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).first, 'Fresh task');
     await tester.ensureVisible(find.text('Add task'));

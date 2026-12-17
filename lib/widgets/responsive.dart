@@ -16,11 +16,12 @@ class Responsive {
     required BuildContext context,
     required Widget child,
     EdgeInsetsGeometry padding = const EdgeInsets.all(AppSpace.lg),
+    double maxWidth = AppSpace.contentMaxWidth,
   }) {
     return Align(
       alignment: Alignment.topCenter,
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: AppSpace.contentMaxWidth),
+        constraints: BoxConstraints(maxWidth: maxWidth),
         child: Padding(padding: padding, child: child),
       ),
     );

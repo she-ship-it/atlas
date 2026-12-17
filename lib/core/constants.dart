@@ -15,6 +15,18 @@ class AppSpace {
 
   /// Minimum tap target size required by the design.
   static const double tapTarget = 44;
+
+  /// Width of the desktop sidebar.
+  static const double sidebarWidth = 240;
+
+  /// Wider content area used by the desktop Home and project screens.
+  static const double wideContentMaxWidth = 1000;
+
+  /// Project cards on desktop never get narrower than this.
+  static const double cardMinWidth = 280;
+
+  /// Width of the desktop side panel (About + latest note) on a project.
+  static const double sidePanelWidth = 300;
 }
 
 /// Common border radius values.

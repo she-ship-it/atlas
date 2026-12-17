@@ -39,7 +39,7 @@ void main() {
     ]));
     await tester.pumpAndSettle();
     expect(find.text('Profile'), findsWidgets);
-    expect(find.text('Juan Dela Cruz'), findsOneWidget);
+    expect(find.text('Juan Dela Cruz'), findsWidgets);
     expect(find.text('Join a group with an invite code'), findsOneWidget);
     expect(find.text('Deadline reminders'), findsOneWidget);
   });
